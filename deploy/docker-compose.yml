@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16-alpine
+    env_file:
+      - ./env/accbuyer-db.env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build: ../backend
+    ports:
+      - "8081:8080"
+    env_file:
+      - ./env/accbuyer-api.env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  front:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8081
+    ports:
+      - "3001:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

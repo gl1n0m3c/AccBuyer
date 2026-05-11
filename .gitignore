@@ -1,0 +1,6 @@
+backend/api
+backend/api.exe
+frontend/node_modules
+frontend/dist
+deploy/env/*.env
+!deploy/env/*.example

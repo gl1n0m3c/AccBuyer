@@ -41,7 +41,7 @@ export default function LoginPage() {
           <label>Email</label>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <label>Пароль</label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
           {error && <p className="error">{error}</p>}
           <button type="submit" disabled={busy}>
             {mode === "login" ? "Войти" : "Зарегистрироваться"}

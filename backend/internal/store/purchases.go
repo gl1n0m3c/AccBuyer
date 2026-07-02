@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gl1n0m3c/accbuyer/internal/purchasestatus"
 	"github.com/jackc/pgx/v5"
 )
 
 var ErrPurchaseNotFound = errors.New("purchase not found")
 var ErrPurchaseClosed = errors.New("purchase is not open")
 var ErrForbidden = errors.New("forbidden")
+var ErrPurchaseNotDeletable = errors.New("purchase cannot be deleted in this status")
 
 func (s *Store) CreatePurchase(ctx context.Context, organizerID, title, description, pickupNote string, deadline *time.Time) (Purchase, error) {
 	var p Purchase
@@ -89,15 +91,7 @@ func (s *Store) SetPurchaseStatus(ctx context.Context, purchaseID, organizerID, 
 	if p.OrganizerID != organizerID {
 		return ErrForbidden
 	}
-	allowed := map[string]map[string]bool{
-		"draft":     {"open": true, "cancelled": true},
-		"open":      {"closed": true, "cancelled": true},
-		"closed":    {"ordered": true, "cancelled": true},
-		"ordered":   {"completed": true},
-		"completed": {},
-		"cancelled": {},
-	}
-	if !allowed[p.Status][newStatus] {
+	if !purchasestatus.CanTransition(p.Status, newStatus) {
 		return fmt.Errorf("invalid status transition %s -> %s", p.Status, newStatus)
 	}
 
@@ -161,6 +155,21 @@ func (s *Store) deductStockInTx(ctx context.Context, tx pgx.Tx, purchaseID strin
 		}
 	}
 	return nil
+}
+
+func (s *Store) DeletePurchase(ctx context.Context, purchaseID, organizerID string) error {
+	p, err := s.GetPurchase(ctx, purchaseID)
+	if err != nil {
+		return err
+	}
+	if p.OrganizerID != organizerID {
+		return ErrForbidden
+	}
+	if !purchasestatus.Deletable(p.Status) {
+		return ErrPurchaseNotDeletable
+	}
+	_, err = s.pool.Exec(ctx, `DELETE FROM purchases WHERE id = $1::uuid`, purchaseID)
+	return err
 }
 
 func (s *Store) EnsurePurchaseOpen(ctx context.Context, purchaseID string) (Purchase, error) {

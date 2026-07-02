@@ -9,15 +9,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-	"github.com/go-chi/cors"
 	"github.com/gl1n0m3c/accbuyer/internal/config"
 	"github.com/gl1n0m3c/accbuyer/internal/db"
 	"github.com/gl1n0m3c/accbuyer/internal/handlers"
 	authmw "github.com/gl1n0m3c/accbuyer/internal/middleware"
 	"github.com/gl1n0m3c/accbuyer/internal/seed"
 	"github.com/gl1n0m3c/accbuyer/internal/store"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
 )
 
 func main() {
@@ -66,13 +66,17 @@ func main() {
 			r.Get("/me", api.Me)
 
 			r.Get("/products", api.ListProducts)
+			r.Post("/products", api.CreateProduct)
 			r.Get("/products/stock-check", api.CheckStock)
 			r.Get("/products/{id}", api.GetProduct)
+			r.Put("/products/{id}", api.UpdateProduct)
+			r.Delete("/products/{id}", api.DeleteProduct)
 
 			r.Get("/purchases", api.ListPurchases)
 			r.Post("/purchases", api.CreatePurchase)
 			r.Get("/purchases/{id}", api.GetPurchase)
 			r.Patch("/purchases/{id}/status", api.SetPurchaseStatus)
+			r.Delete("/purchases/{id}", api.DeletePurchase)
 
 			r.Get("/purchases/{id}/cart", api.GetMyCart)
 			r.Put("/purchases/{id}/cart/items", api.SetCartItem)

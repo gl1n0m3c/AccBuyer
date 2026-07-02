@@ -11,6 +11,7 @@ import (
 	"github.com/gl1n0m3c/accbuyer/internal/httpx"
 	"github.com/gl1n0m3c/accbuyer/internal/middleware"
 	"github.com/gl1n0m3c/accbuyer/internal/store"
+	"github.com/gl1n0m3c/accbuyer/internal/validate"
 )
 
 type registerBody struct {
@@ -30,9 +31,13 @@ func (a *API) Register(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "неверный JSON")
 		return
 	}
-	email := strings.TrimSpace(strings.ToLower(body.Email))
-	if email == "" || len(body.Password) < 6 {
-		httpx.Error(w, http.StatusBadRequest, "email и пароль (мин. 6 символов) обязательны")
+	email := validate.NormalizeEmail(body.Email)
+	if err := validate.ValidateEmail(email); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "email и пароль (мин. 8 символов) обязательны")
+		return
+	}
+	if err := validate.ValidatePassword(body.Password); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "email и пароль (мин. 8 символов) обязательны")
 		return
 	}
 	name := strings.TrimSpace(body.DisplayName)
@@ -57,7 +62,7 @@ func (a *API) Login(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "неверный JSON")
 		return
 	}
-	u, err := a.st.Authenticate(r.Context(), strings.TrimSpace(strings.ToLower(body.Email)), body.Password)
+	u, err := a.st.Authenticate(r.Context(), validate.NormalizeEmail(body.Email), body.Password)
 	if err == store.ErrInvalidCredentials {
 		httpx.Error(w, http.StatusUnauthorized, "неверный email или пароль")
 		return

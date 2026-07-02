@@ -6,10 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/gl1n0m3c/accbuyer/internal/httpx"
 	"github.com/gl1n0m3c/accbuyer/internal/middleware"
 	"github.com/gl1n0m3c/accbuyer/internal/store"
+	"github.com/gl1n0m3c/accbuyer/internal/validate"
+	"github.com/go-chi/chi/v5"
 )
 
 type cartItemBody struct {
@@ -47,8 +48,12 @@ func (a *API) SetCartItem(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "неверный JSON")
 		return
 	}
-	if body.ProductID == "" || body.Quantity < 1 {
-		httpx.Error(w, http.StatusBadRequest, "product_id и quantity >= 1 обязательны")
+	if body.ProductID == "" {
+		httpx.Error(w, http.StatusBadRequest, "product_id обязателен")
+		return
+	}
+	if err := validate.ValidateCartQuantity(body.Quantity); err != nil {
+		httpx.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	item, check, err := a.st.SetCartItem(r.Context(), purchaseID, u.ID, body.ProductID, body.Quantity)

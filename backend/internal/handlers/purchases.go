@@ -6,10 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/gl1n0m3c/accbuyer/internal/httpx"
 	"github.com/gl1n0m3c/accbuyer/internal/middleware"
 	"github.com/gl1n0m3c/accbuyer/internal/store"
+	"github.com/gl1n0m3c/accbuyer/internal/validate"
+	"github.com/go-chi/chi/v5"
 )
 
 type createPurchaseBody struct {
@@ -62,8 +63,8 @@ func (a *API) CreatePurchase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	title := strings.TrimSpace(body.Title)
-	if title == "" {
-		httpx.Error(w, http.StatusBadRequest, "название обязательно")
+	if err := validate.ValidatePurchaseTitle(title); err != nil {
+		httpx.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	var deadline *time.Time
@@ -96,8 +97,8 @@ func (a *API) SetPurchaseStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status := strings.TrimSpace(body.Status)
-	if status == "" {
-		httpx.Error(w, http.StatusBadRequest, "status обязателен")
+	if err := validate.ValidateStatus(status); err != nil {
+		httpx.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := a.st.SetPurchaseStatus(r.Context(), id, u.ID, status); err != nil {
@@ -118,4 +119,30 @@ func (a *API) SetPurchaseStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	p, _ := a.st.GetPurchase(r.Context(), id)
 	httpx.JSON(w, http.StatusOK, p)
+}
+
+func (a *API) DeletePurchase(w http.ResponseWriter, r *http.Request) {
+	u, ok := middleware.UserFrom(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "требуется вход")
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if err := a.st.DeletePurchase(r.Context(), id, u.ID); err != nil {
+		if err == store.ErrForbidden {
+			httpx.Error(w, http.StatusForbidden, "только организатор")
+			return
+		}
+		if err == store.ErrPurchaseNotFound {
+			httpx.Error(w, http.StatusNotFound, "закупка не найдена")
+			return
+		}
+		if err == store.ErrPurchaseNotDeletable {
+			httpx.Error(w, http.StatusConflict, "удаление доступно только для draft и cancelled")
+			return
+		}
+		httpx.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

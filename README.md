@@ -36,9 +36,21 @@ docker compose up --build
 
 ## Функционал MVP
 
-- Каталог товаров с **остатком на складе**
-- Закупка (сбор): черновик → open → closed (списание со склада)
+- Каталог товаров с **остатком на складе** (CRUD через API)
+- Закупка (сбор): черновик → open → closed (списание со склада), удаление draft/cancelled
 - **Корзина на несколько позиций** в рамках закупки
 - Проверка: `доступно = склад − резерв в других открытых корзинах`
+
+## Тесты и фаззинг
+
+```bash
+cd backend
+go test ./...
+go test -fuzz=FuzzAvailability -fuzztime=10s ./internal/stockcalc
+go test -fuzz=FuzzValidateProductInput -fuzztime=10s ./internal/validate
+```
+
+Unit-тесты покрывают `validate`, `purchasestatus`, `stockcalc` и валидацию JSON-тел handlers.  
+Fuzz-тесты (`func Fuzz*`) проверяют устойчивость парсинга и бизнес-правил на случайных входах.
 
 Репозиторий: https://github.com/gl1n0m3c/AccBuyer

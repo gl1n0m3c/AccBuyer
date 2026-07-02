@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/gl1n0m3c/accbuyer/internal/stockcalc"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -56,16 +57,13 @@ func (s *Store) stockAvailability(ctx context.Context, q rowQuerier, productID, 
 	if err != nil {
 		return StockCheck{}, err
 	}
-	available := stock - reserved
-	if available < 0 {
-		available = 0
-	}
+	available, ok := stockcalc.Availability(stock, reserved, requested)
 	return StockCheck{
 		ProductID:      productID,
 		Requested:      requested,
 		Available:      available,
 		ReservedOthers: reserved,
-		OK:             requested <= available,
+		OK:             ok,
 	}, nil
 }
 
